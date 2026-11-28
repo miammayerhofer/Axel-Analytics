@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Axel Analytics</title>
+  <link rel="icon" type="image/png" href="assets/logo.png">
+
+  <!-- Want a web font? Uncomment, then set --font-display in theme.css to "Playfair Display", serif -->
+  <!-- <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet"> -->
+
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- ======================= HEADER + TABS ======================= -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#dashboard">
+        <img src="assets/logo.png" alt="Axel Analytics logo">
+        <span>Axel Analytics</span>
+      </a>
+
+      <!-- To add a tab: add a button here AND a matching <section id="..."> below,
+           then add a render function to RENDER in js/app.js -->
+      <nav class="tabs" role="tablist" aria-label="Sections">
+        <button class="tab" role="tab" data-tab="dashboard">Dashboard</button>
+        <button class="tab" role="tab" data-tab="competitions">Competitions</button>
+        <button class="tab" role="tab" data-tab="skaters">Skaters</button>
+        <button class="tab" role="tab" data-tab="trends">Trends</button>
+        <button class="tab" role="tab" data-tab="elements">Elements</button>
+        <button class="tab" role="tab" data-tab="predictions">Predictions</button>
+        <button class="tab" role="tab" data-tab="customize">Customize</button>
+      </nav>
+
+      <div class="topbar-right">
+        <label class="disc-switch" title="Applies to every tab">
+          <span class="sr-only">Discipline</span>
+          <select id="discipline">
+            <option>Women</option><option>Men</option><option>Pairs</option><option>Dance</option>
+          </select>
+        </label>
+        <div class="tab-arrows">
+          <button class="btn ghost icon" id="prevTab" title="Previous tab (←)" aria-label="Previous tab">‹</button>
+          <button class="btn ghost icon" id="nextTab" title="Next tab (→)" aria-label="Next tab">›</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ======================= DASHBOARD ======================= -->
+    <section id="dashboard" class="panel" role="tabpanel" hidden>
+      <div class="panel-head">
+        <div>
+          <h1>Dashboard</h1>
+          <p class="muted" id="dashSub"></p>
+        </div>
+      </div>
+      <details class="notice" id="dataNotes"></details>
+
+      <div class="grid grid-4" id="kpis"></div>
+
+      <div class="grid grid-2" style="margin-top: var(--gap)">
+        <div class="card">
+          <h2>Top scores by season</h2>
+          <p class="muted small">Dashed line marks 2018–19, when GOE moved from ±3 to ±5 and scores jumped.</p>
+          <div class="chart-box"><canvas id="chartSeasonBest"></canvas></div>
+        </div>
+        <div class="card">
+          <h2 id="latestTitle">Latest event</h2>
+          <div class="table-wrap scroll" id="latestTable"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= COMPETITIONS ======================= -->
+    <section id="competitions" class="panel" role="tabpanel" hidden>
+      <div class="panel-head">
+        <div>
+          <h1>Competitions</h1>
+          <p class="muted">Pick an event to see its full results.</p>
+        </div>
+        <div class="controls">
+          <label class="field">Season <select id="compSeason"></select></label>
+        </div>
+      </div>
+      <div class="grid grid-2">
+        <div class="card">
+          <h2>Events</h2>
+          <div class="table-wrap scroll" id="compList"></div>
+        </div>
+        <div class="card">
+          <h2 id="compResultsTitle">Results</h2>
+          <div class="table-wrap scroll" id="compResults"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= SKATERS ======================= -->
+    <section id="skaters" class="panel" role="tabpanel" hidden>
+      <div class="panel-head">
+        <div>
+          <h1>Skaters</h1>
+          <p class="muted">Personal bests and score history. Click a skater for details.</p>
+        </div>
+        <div class="controls">
+          <label class="field">Search <input type="text" id="skaterSearch" placeholder="Name or country…"></label>
+          <label class="field">Sort by
+            <select id="skaterSort">
+              <option value="pb">Best total</option>
+              <option value="recent">Most recent</option>
+              <option value="events">Events skated</option>
+              <option value="name">Name</option>
+            </select>
+          </label>
+          <label class="chip"><input type="checkbox" id="skaterActive" checked> Active (last 2 seasons)</label>
+        </div>
+      </div>
+      <p class="muted small" id="skaterCount"></p>
+      <div class="grid grid-3" id="skaterGrid"></div>
+      <div class="card" id="skaterDetail" style="margin-top: var(--gap)" hidden>
+        <h2 id="skaterDetailName"></h2>
+        <div class="grid grid-2">
+          <div class="chart-box tall"><canvas id="chartSkater"></canvas></div>
+          <div class="table-wrap scroll" id="skaterHistory"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= TRENDS ======================= -->
+    <section id="trends" class="panel" role="tabpanel" hidden>
+      <div class="panel-head">
+        <div>
+          <h1>Trends</h1>
+          <p class="muted">Compare skaters over time.</p>
+        </div>
+        <div class="controls">
+          <label class="field">View
+            <select id="trendView">
+              <option value="season">Season best</option>
+              <option value="event">Every event</option>
+            </select>
+          </label>
+          <label class="field">Score
+            <select id="trendMetric">
+              <option value="total">Total</option>
+              <option value="sp">Short program / rhythm dance</option>
+              <option value="fs">Free skate / free dance</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="card">
+        <div class="controls" style="margin-bottom: 12px">
+          <label class="field">Add a skater
+            <input type="text" id="trendAdd" list="trendList" placeholder="Start typing a name…">
+          </label>
+          <datalist id="trendList"></datalist>
+          <button class="btn" id="trendAddBtn">Add</button>
+          <button class="btn ghost" id="trendClear">Clear</button>
+        </div>
+        <div class="chips" id="trendSkaters"></div>
+        <div class="chart-box tall" style="margin-top: 16px"><canvas id="chartTrends"></canvas></div>
+      </div>
+      <div class="card" style="margin-top: var(--gap)">
+        <h2>Momentum</h2>
+        <p class="muted small">Skaters active this season: average points gained or lost per event over their last 8 events.</p>
+        <div class="table-wrap scroll" id="momentumTable"></div>
+      </div>
+    </section>
+
+    <!-- ======================= ELEMENTS ======================= -->
+    <section id="elements" class="panel" role="tabpanel" hidden>
+      <div class="panel-head">
+        <div>
+          <h1>Elements</h1>
+          <p class="muted">What skaters are doing on the ice, and how the judges are scoring it.</p>
+        </div>
+        <div class="controls">
+          <label class="field">Segment
+            <select id="elSeg">
+              <option value="all">Both segments</option>
+              <option value="sp">Short / rhythm</option>
+              <option value="fs">Free</option>
+            </select>
+          </label>
+          <label class="field">From <select id="elFrom"></select></label>
+          <label class="field">To <select id="elTo"></select></label>
+        </div>
+      </div>
+      <div class="notice small">GOE changed from a ±3 to a ±5 scale in 2018–19. "GOE % of base value" is the fairest way to compare across that change, but treat it as approximate.</div>
+
+      <div class="grid grid-4" id="elKpis"></div>
+
+      <div class="grid grid-2" style="margin-top: var(--gap)">
+        <div class="card">
+          <h2>Where the technical points come from</h2>
+          <p class="muted small">Average element points per program, by element type.</p>
+          <div class="chart-box tall"><canvas id="chartElMix"></canvas></div>
+        </div>
+        <div class="card">
+          <h2 id="elChart2Title">Jump content</h2>
+          <p class="muted small" id="elChart2Sub"></p>
+          <div class="chart-box tall"><canvas id="chartElJumps"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: var(--gap)">
+        <div class="panel-head" style="margin-bottom: 10px">
+          <div>
+            <h2>Element leaderboard</h2>
+            <p class="muted small">Click a column to sort. Click a row to explore that element.</p>
+          </div>
+          <div class="controls">
+            <label class="field">Type <select id="elCat"></select></label>
+            <label class="field">Min. attempts <input type="number" id="elMin" value="25" min="1" style="width: 90px"></label>
+            <label class="field">Search <input type="text" id="elSearch" placeholder="e.g. 3A, 4Lz, StSq" style="width: 150px"></label>
+          </div>
+        </div>
+        <div class="table-wrap scroll" id="elTable"></div>
+      </div>
+
+      <div class="card" id="elDetail" style="margin-top: var(--gap)" hidden>
+        <h2 id="elDetailTitle"></h2>
+        <div class="grid grid-2">
+          <div>
+            <div class="chart-box tall"><canvas id="chartElDetail"></canvas></div>
+          </div>
+          <div>
+            <h3 id="elTopTitle">Best executors</h3>
+            <div class="table-wrap scroll" id="elTop"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= PREDICTIONS ======================= -->
+    <section id="predictions" class="panel" role="tabpanel" hidden>
+      <div class="panel-head">
+        <div>
+          <h1>Predictions</h1>
+          <p class="muted">A simple trend projection from each skater's last 8 events. Replace <code>predict()</code> in <code>js/app.js</code> with your own model.</p>
+        </div>
+        <div class="controls">
+          <label class="field">Looking ahead
+            <select id="predAhead">
+              <option value="1">Next event</option>
+              <option value="2">2 events ahead</option>
+              <option value="3">3 events ahead</option>
+            </select>
+          </label>
+          <label class="field">Score
+            <select id="predMetric">
+              <option value="total">Total</option>
+              <option value="sp">Short program / rhythm dance</option>
+              <option value="fs">Free skate / free dance</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="grid grid-2">
+        <div class="card">
+          <h2>Projected top 10</h2>
+          <p class="muted small">Skaters with at least 3 events in the last two seasons.</p>
+          <div class="table-wrap" id="predTable"></div>
+        </div>
+        <div class="card">
+          <h2>Projection detail</h2>
+          <div class="controls" style="margin-bottom: 12px">
+            <label class="field">Skater <select id="predSkater"></select></label>
+          </div>
+          <div id="predSummary"></div>
+          <div class="chart-box"><canvas id="chartPred"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= CUSTOMIZE ======================= -->
+    <section id="customize" class="panel" role="tabpanel" hidden>
+      <div class="panel-head">
+        <div>
+          <h1>Customize</h1>
+          <p class="muted">Try colors and fonts live. Changes are saved in this browser. Use "Export CSS" to make them permanent in <code>css/theme.css</code>.</p>
+        </div>
+        <div class="controls">
+          <button class="btn ghost" id="themeReset">Reset to default</button>
+          <button class="btn" id="themeExport">Export CSS</button>
+        </div>
+      </div>
+      <div class="grid grid-3">
+        <div class="card">
+          <h2>Colors</h2>
+          <div id="colorControls"></div>
+        </div>
+        <div class="card">
+          <h2>Type &amp; shape</h2>
+          <div id="styleControls"></div>
+        </div>
+        <div class="card">
+          <h2>Preview</h2>
+          <div class="preview-row">
+            <button class="btn">Primary button</button>
+            <button class="btn ghost">Ghost button</button>
+          </div>
+          <div class="kpi card" style="margin-top: 16px">
+            <div class="label">Season best</div>
+            <div class="value">228.41</div>
+            <div class="sub">Sample tile</div>
+          </div>
+          <p style="margin-top:16px"><span class="medal r1">1</span> <span class="medal r2">2</span> <span class="medal r3">3</span>
+             <span class="trend-up">▲ +2.4</span> <span class="trend-down">▼ −1.1</span></p>
+        </div>
+      </div>
+      <div class="card" id="exportBox" style="margin-top: var(--gap)" hidden>
+        <h2>Your theme</h2>
+        <p class="muted small">Copy this over the matching lines in <code>css/theme.css</code>.</p>
+        <textarea id="exportText" rows="12" readonly></textarea>
+        <div style="margin-top: 10px"><button class="btn" id="copyExport">Copy</button></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="footer">Axel Analytics · runs entirely on your computer</footer>
+
+  <!-- Chart.js is bundled locally so the site works offline -->
+  <script src="js/vendor/chart.umd.min.js"></script>
+  <!-- Generated by scripts/build_site_data.py -->
+  <script src="js/data.js"></script>
+  <script src="js/elements.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

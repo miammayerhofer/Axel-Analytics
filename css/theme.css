@@ -1,0 +1,65 @@
+/* ==============================================================
+   AXEL ANALYTICS — THEME
+   --------------------------------------------------------------
+   This is the ONE file to edit to restyle the whole site.
+   Every color, font, corner radius and shadow is a variable.
+   Colors below are sampled from the logo:
+     navy  #042698   sky  #81C7F0
+   Tip: the "Customize" tab lets you try values live, then
+   "Export CSS" gives you a block to paste back in here.
+   ============================================================== */
+
+:root {
+  /* ---- Page background (light blue) ---- */
+  --color-bg:            #E3F2FC;
+  --color-bg-2:          #C8E6F8;   /* second color for the subtle background gradient */
+
+  /* ---- Surfaces (cards, tables, header) ---- */
+  --color-surface:       #F3F8FC;   /* soft, muted off-white (was #FFFFFF) */
+  --color-surface-alt:   #E8F1F9;   /* table stripes, input backgrounds */
+  --color-border:        #BFDDF2;
+
+  /* ---- Brand ---- */
+  --color-primary:       #042698;   /* navy: buttons, active tab, headings */
+  --color-primary-hover: #031B6E;
+  --color-on-primary:    #FFFFFF;   /* text on navy buttons */
+  --color-secondary:     #81C7F0;   /* sky blue: highlights, chips */
+
+  /* ---- Text ---- */
+  --color-text:          #0B1B3F;
+  --color-muted:         #52637F;
+
+  /* ---- Status ---- */
+  --color-up:            #127A4A;   /* improving trend */
+  --color-down:          #B3261E;   /* declining trend */
+  --color-gold:          #C9A227;
+  --color-silver:        #8E9AAB;
+  --color-bronze:        #A86A3D;
+
+  /* ---- Chart series (used in order) ---- */
+  --series-1: #042698;
+  --series-2: #3A8FD9;
+  --series-3: #E07A5F;
+  --series-4: #2A9D8F;
+  --series-5: #9B5DE5;
+  --series-6: #E9A23B;
+  --series-7: #6B7FA8;
+  --series-8: #C2667A;
+  --series-9: #8AB17D;
+  --series-10: #4A4E69;
+
+  /* ---- Typography ---- */
+  --font-body:    system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-size:    16px;
+
+  /* ---- Shape & depth ---- */
+  --radius:      14px;
+  --radius-sm:   8px;
+  --shadow:      0 2px 10px rgba(4, 38, 152, 0.08);
+  --shadow-lift: 0 8px 24px rgba(4, 38, 152, 0.14);
+
+  /* ---- Layout ---- */
+  --max-width: 1280px;
+  --gap:       20px;
+}

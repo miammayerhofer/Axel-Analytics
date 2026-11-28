@@ -1,0 +1,5 @@
+pymupdf
+pandas
+requests
+selenium>=4.11
+openpyxl
