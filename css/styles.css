@@ -52,10 +52,29 @@ p  { margin: 0 0 1em; }
 
 .tab-arrows { display: flex; gap: 6px; }
 .topbar-right { display: flex; align-items: center; gap: 10px; }
-.disc-switch select {
-  font-weight: 700; color: var(--color-on-primary); background: var(--color-primary);
-  border-color: var(--color-primary); border-radius: 999px; padding: 7px 14px; cursor: pointer;
+/* Discipline toggle: shown in each tab, one shared choice for the whole site */
+.disc-toggle { display: inline-flex; flex-direction: column; gap: 4px; }
+.disc-toggle .disc-label { font-size: .8rem; font-weight: 600; color: var(--color-muted); }
+.disc-toggle .seg {
+  display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px;
+  background: var(--color-surface); border: 1px solid var(--color-border); box-shadow: var(--shadow);
 }
+.disc-toggle button {
+  font: inherit; font-weight: 700; font-size: .9rem; cursor: pointer;
+  padding: 7px 16px; border-radius: 999px; border: 0;
+  background: transparent; color: var(--color-primary); transition: background .15s, color .15s;
+}
+.disc-toggle button:hover { background: var(--color-surface-alt); }
+.disc-toggle button[aria-pressed="true"] { background: var(--color-primary); color: var(--color-on-primary); }
+.disc-toggle button:focus-visible { outline: 3px solid var(--color-secondary); outline-offset: 2px; }
+
+/* Rule-change notes under the Top Scores chart */
+.rule-notes { margin-top: 16px; border-top: 1px solid var(--color-border); padding-top: 12px; }
+.rule-notes h3 { font-size: .95rem; margin-bottom: 6px; }
+.rule-notes ul { margin: 0; padding-left: 20px; font-size: .875rem; }
+.rule-notes li { margin-bottom: 4px; }
+.rule-notes .src { font-size: .78rem; margin-top: 8px; }
+.skater-stat .value { font-size: 1.6rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 .table-wrap.scroll { max-height: 460px; overflow-y: auto; }
@@ -192,3 +211,4 @@ footer { text-align: center; padding: 20px; font-size: .8rem; color: var(--color
   .tab-arrows { display: none; }
   h1 { font-size: 1.5rem; }
 }
+td.wrap { white-space: normal; min-width: 200px; }

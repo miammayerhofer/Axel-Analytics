@@ -156,14 +156,28 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft") goTab(-1);
 });
 
-const discSel = $("#discipline");
-discSel.value = state.disc;
-discSel.addEventListener("change", () => {
-  state.disc = discSel.value;
+/* Discipline toggle: one in each tab's header, all sharing state.disc.
+   Picking Women in one tab switches every other tab to Women too. */
+const DISCS = ["Women", "Men", "Pairs", "Dance"];
+if (!DISCS.includes(state.disc)) state.disc = "Women";
+function syncDiscToggles() {
+  $$("[data-disc-toggle] button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.disc === state.disc));
+}
+function setDisc(d) {
+  if (d === state.disc) return;
+  state.disc = d;
   try { localStorage.setItem("axel-disc", state.disc); } catch { /* ignore */ }
-  Object.assign(state, { compId: null, skaterId: null, elFam: null, predSkater: null });
+  Object.assign(state, { compId: null, skaterId: null, skCountry: null, elFam: null, predSkater: null });
+  syncDiscToggles();
   showTab(currentTab);
+}
+$$("[data-disc-toggle]").forEach((el) => {
+  el.innerHTML = `<span class="disc-label" id="${el.closest(".panel").id}-disc-label">Discipline</span>
+    <div class="seg" role="group" aria-labelledby="${el.closest(".panel").id}-disc-label">
+      ${DISCS.map((d) => `<button type="button" data-disc="${d}">${d}</button>`).join("")}</div>`;
+  $$("button", el).forEach((b) => b.addEventListener("click", () => setDisc(b.dataset.disc)));
 });
+syncDiscToggles();
 
 /* ---------- 4. Charts ---------- */
 const charts = {};
@@ -190,75 +204,111 @@ function drawChart(canvasId, config) {
     },
   });
 }
-/** Dashed vertical line at a category index — marks the ±5 GOE rule change. */
+/** Dashed vertical line at a category index — marks the ±5 GOE rule change.
+    Pass an array of [idx, text] pairs to draw several markers. */
 const ruleLine = (idx, text = "±5 GOE") => ({
   id: "ruleLine",
   afterDatasetsDraw(chart) {
-    if (idx == null || idx <= 0) return;
+    const marks = Array.isArray(idx) ? idx : [[idx, text]];
     const x = chart.scales.x, { top, bottom } = chart.chartArea;
     const step = x.getPixelForValue(1) - x.getPixelForValue(0);
-    const px = x.getPixelForValue(idx) - step / 2;
     const ctx = chart.ctx;
     ctx.save();
-    ctx.strokeStyle = cssVar("--color-muted"); ctx.setLineDash([5, 4]); ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(px, top); ctx.lineTo(px, bottom); ctx.stroke();
-    ctx.setLineDash([]); ctx.fillStyle = cssVar("--color-muted"); ctx.font = `11px ${cssVar("--font-body")}`;
-    ctx.fillText(text, px + 4, top + 12);
+    marks.forEach(([i, label], n) => {
+      if (i == null || i <= 0) return;
+      const px = x.getPixelForValue(i) - step / 2;
+      ctx.strokeStyle = cssVar("--color-muted"); ctx.setLineDash([5, 4]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(px, top); ctx.lineTo(px, bottom); ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle = cssVar("--color-muted"); ctx.font = `11px ${cssVar("--font-body")}`;
+      const w = ctx.measureText(label).width;
+      // keep labels inside the chart: flip to the left of the line near the right edge
+      const tx = px + 4 + w > chart.chartArea.right ? px - 4 - w : px + 4;
+      ctx.fillText(label, tx, top + 12 + (n % 2) * 14);
+    });
     ctx.restore();
   },
 });
+
+/* Scoring rule changes that shift scores, by discipline. Shown as dashed lines on the
+   Top Scores chart and listed under it. Season keys match META.seasons labels.
+   Sources: 2018 and 2022 ISU Congress decisions (CBC Sports summary of 2018 changes),
+   Golden Skate / NBC Sports reporting on the 2026–27 requirements. */
+const RULE_CHANGES = {
+  all: [
+    { season: "2018–19", label: "±5 GOE", text: "GOE scale widened from ±3 to ±5, with each GOE step worth about 10% of the element's base value. Big jumps and well-executed elements now earn far more GOE, which inflated scores across every discipline. World records were reset." },
+    { season: "2022–23", label: "3 PCS", text: "Program components cut from five (Skating Skills, Transitions, Performance, Composition, Interpretation) to three (Skating Skills, Composition, Presentation), with new factors. Total PCS available is broadly similar, so the effect on totals is small." },
+  ],
+  Women: [
+    { season: "2018–19", text: "Base values cut for the triple Axel (8.5 → 8.0) and quads (e.g. 4T 10.3 → 9.5), and most triples slightly lower (e.g. 3Lz 6.0 → 5.9, 3Lo 5.1 → 4.9). The 10% second-half jump bonus now applies only to the last jump in the short program and the last three jumping elements in the free skate, which lowers TES for back-loaded programs." },
+    { season: "2026–27", label: "6 jumps", text: "Free skate drops from seven to six jumping elements and from three to two jump combinations (one must be an Axel). A choreographic spin joins the free skate and spin base values rise. Expect lower free skate and total scores from this season, mainly from the missing jump." },
+  ],
+  Men: [
+    { season: "2018–19", text: "Free skate cut from 4:30 to 4:00 and from eight to seven jumping elements, and quad base values cut (4Lz 13.6 → 11.5, 4F 12.3 → 11.0, 4Lo 12.0 → 10.5, 4S 10.5 → 9.7, 4T 10.3 → 9.5; 3A 8.5 → 8.0). Each quad type can be repeated only once, and the second-half bonus is limited to the last jump (SP) or last three jumping elements (FS). Together these pull free skate scores down, partly offsetting the ±5 GOE boost." },
+    { season: "2026–27", label: "6 jumps", text: "Free skate drops from seven to six jumping elements and from three to two jump combinations (one must be an Axel). A choreographic spin joins the free skate and spin base values rise. Expect lower free skate and total scores from this season, mainly from the missing jump." },
+  ],
+  Pairs: [
+    { season: "2018–19", text: "Free skate cut from 4:30 to 4:00 and side-by-side spins no longer required, so one fewer element. Jump and throw base values follow the singles changes (quads and triple Axel lower). Free skate scores lose some base value, partly offsetting the ±5 GOE boost." },
+    { season: "2026–27", label: "New FS list", text: "Free skate element list reworked: up to two lifts plus a choreographic lift, a new choreographic pair spin and one death spiral, and lift groups are now judged at the point the woman passes above the partner's head. Element mix changes, so compare free skate scores with care." },
+  ],
+  Dance: [
+    { season: "2018–19", text: "Short dance renamed the Rhythm Dance, and twizzle and one-foot step sequence levels are now judged separately for each partner." },
+    { season: "2026–27", label: "New RD element", text: "A new Creative Dance Element is added to the Rhythm Dance, so rhythm dance scores may not compare directly with earlier seasons." },
+  ],
+};
+const rulesFor = (disc) => [...RULE_CHANGES.all, ...(RULE_CHANGES[disc] || [])].sort((a, b) => a.season.localeCompare(b.season));
+/** "Free skate" -> "Free Skate" for chart and table titles. */
+const titleCase = (t) => t.replace(/\b([a-z])([a-z]*)/g, (w, a, b, i) => (i > 0 && /^(a|an|and|by|for|from|in|of|on|or|the|to|vs)$/.test(w) ? w : a.toUpperCase() + b));
 
 /* ---------- 5. Tab renderers ---------- */
 const RENDER = {
   dashboard() {
     const comps = compsForDisc();
-    const skaters = skatersForDisc();
-    $("#dashSub").textContent = `${state.disc} · ${SEASONS[0] ?? ""} to ${SEASONS[SEASONS.length - 1] ?? ""} · data built ${META.generated ?? "—"}`;
-
-    const notes = META.warnings || [];
-    $("#dataNotes").innerHTML = `<summary>Data notes: ${notes.length} segment${notes.length === 1 ? "" : "s"} skipped while building${META.orderIsApproximate ? " · event order within a season is approximate" : ""}</summary>
-      <ul>${notes.map((w) => `<li>${esc(w)}</li>`).join("")}
-      ${META.orderIsApproximate ? "<li>No event dates were provided, so events are ordered by their usual place in the calendar. Add <code>data/processed/event_dates.csv</code> (season, competition, date) for exact order.</li>" : ""}</ul>`;
+    $("#dashSub").textContent = `${state.disc} · ${SEASONS[0] ?? ""} to ${SEASONS[SEASONS.length - 1] ?? ""}`;
 
     const all = DATA.results.filter((r) => skaterById[r.skaterId]?.discipline === state.disc);
     const withTotal = all.filter((r) => metricOf(r, "total") != null);
-    const top = withTotal.reduce((a, b) => (b.total > (a?.total ?? -1) ? b : a), null);
+    const topBy = (rows, m) => rows.reduce((a, b) => (metricOf(b, m) != null && metricOf(b, m) > (a ? metricOf(a, m) : -1) ? b : a), null);
     const lastS = latestSeasonIdx();
-    const thisSeason = withTotal.filter((r) => compById[r.competitionId].seasonIdx === lastS);
-    const topNow = thisSeason.reduce((a, b) => (b.total > (a?.total ?? -1) ? b : a), null);
+    const top = topBy(withTotal, "total"), topSp = topBy(all, "sp"), topFs = topBy(all, "fs");
+    const topNow = topBy(withTotal.filter((r) => compById[r.competitionId].seasonIdx === lastS), "total");
     const who = (r) => (r ? `${skaterById[r.skaterId].name}, ${compShort(compById[r.competitionId])}` : "");
     const kpis = [
-      ["Competitions", comps.length, `${new Set(comps.map((c) => c.season)).size} seasons`],
-      [isTeamDisc() ? "Teams" : "Skaters", skaters.length.toLocaleString(), `${all.length.toLocaleString()} event entries`],
-      ["Highest total", fmt(top?.total), who(top)],
-      [`${SEASONS[lastS] ?? ""} best`, fmt(topNow?.total), who(topNow)],
+      ["Highest total score", fmt(top?.total), who(top)],
+      [`Highest ${segName("sp").toLowerCase()} score`, fmt(topSp?.sp), who(topSp)],
+      [`Highest ${segName("fs").toLowerCase()} score`, fmt(topFs?.fs), who(topFs)],
+      [`Highest total, ${SEASONS[lastS] ?? ""} season`, fmt(topNow?.total), who(topNow)],
     ];
     $("#kpis").innerHTML = kpis.map(([l, v, s]) =>
       `<div class="card kpi"><div class="label">${esc(l)}</div><div class="value">${v}</div><div class="sub">${esc(s)}</div></div>`).join("");
 
     const seasonIdxs = [...new Set(comps.map((c) => c.seasonIdx))].sort((a, b) => a - b);
-    const bestIn = (si, filter = () => true) => {
-      const v = withTotal.filter((r) => compById[r.competitionId].seasonIdx === si && filter(compById[r.competitionId])).map((r) => r.total);
+    const bestIn = (si, m, filter = () => true) => {
+      const v = all.filter((r) => compById[r.competitionId].seasonIdx === si && filter(compById[r.competitionId]))
+        .map((r) => metricOf(r, m)).filter((x) => x != null);
       return v.length ? Math.max(...v) : null;
     };
+    const line = (label, data, i, extra = {}) => ({ label, data, borderColor: seriesColor(i), backgroundColor: seriesColor(i), tension: 0.25, spanGaps: true, ...extra });
+    const rules = rulesFor(state.disc);
+    const marks = [...new Map(rules.filter((r) => r.label).map((r) => [r.season, r])).values()]
+      .map((r) => [seasonIdxs.indexOf(SEASONS.indexOf(r.season)), rules.filter((x) => x.season === r.season && x.label).map((x) => x.label).join(" · ")]);
     drawChart("chartSeasonBest", {
       type: "line",
       data: {
         labels: seasonIdxs.map((i) => SEASONS[i]),
         datasets: [
-          { label: "Season's best total", data: seasonIdxs.map((i) => bestIn(i)), borderColor: seriesColor(0), backgroundColor: seriesColor(0), tension: 0.25 },
-          { label: "World Championships winner", data: seasonIdxs.map((i) => bestIn(i, (c) => c.name === "World Championships")),
-            borderColor: seriesColor(1), backgroundColor: seriesColor(1), tension: 0.25, spanGaps: true },
+          line("Best Total", seasonIdxs.map((i) => bestIn(i, "total")), 0),
+          line(`Best ${titleCase(segName("fs"))}`, seasonIdxs.map((i) => bestIn(i, "fs")), 2),
+          line(`Best ${titleCase(segName("sp"))}`, seasonIdxs.map((i) => bestIn(i, "sp")), 3),
+          line("World Championships Winner (Total)", seasonIdxs.map((i) => bestIn(i, "total", (c) => c.name === "World Championships")), 1, { borderDash: [4, 3] }),
         ],
       },
-      plugins: [ruleLine(seasonIdxs.indexOf(GOE5))],
+      options: { scales: { y: { title: { display: true, text: "Points" } } } },
+      plugins: [ruleLine(marks)],
     });
 
-    const latest = comps[comps.length - 1];
-    if (latest) {
-      $("#latestTitle").textContent = `Latest: ${latest.season} ${latest.name}`;
-      $("#latestTable").innerHTML = resultsTable(resultsAt(latest.id).slice(0, 12));
-    }
+    $("#ruleNotes").innerHTML = `<h3>Rule Changes That Affect ${esc(state.disc)} Scores</h3>
+      <ul>${rules.map((r) => `<li><b>${esc(r.season)}:</b> ${esc(r.text)}</li>`).join("")}</ul>
+      <p class="muted src">Sources: 2018 and 2022 ISU Congress decisions (CBC Sports summary of the 2018 changes); Golden Skate and NBC Sports reporting on the 2026–27 requirements. Treat the 2026–27 notes as provisional until checked against the current ISU Communication.</p>`;
   },
 
   competitions() {
@@ -285,42 +335,51 @@ const RENDER = {
   },
 
   skaters() {
-    const search = $("#skaterSearch"), sort = $("#skaterSort"), active = $("#skaterActive");
-    [search, sort, active].forEach((el) => bindOnce(el, el === search ? "input" : "change", RENDER.skaters));
-    const q = search.value.trim().toLowerCase();
-    const lastS = latestSeasonIdx();
-    let list = skatersForDisc().map((s) => ({ s, p: profile(s.id) }))
-      .filter(({ s, p }) => (!active.checked || p.lastSeason >= lastS - 1) &&
-        (!q || s.name.toLowerCase().includes(q) || s.country.toLowerCase().includes(q)));
-    const by = sort.value;
-    list.sort((a, b) => by === "name" ? a.s.name.localeCompare(b.s.name)
-      : by === "events" ? b.p.events - a.p.events
-      : by === "recent" ? b.p.lastT - a.p.lastT || (b.p.total ?? 0) - (a.p.total ?? 0)
-      : (b.p.total ?? 0) - (a.p.total ?? 0));
-    const shown = list.slice(0, 48);
-    $("#skaterCount").textContent = list.length > shown.length
-      ? `Showing ${shown.length} of ${list.length}. Search to narrow it down.` : `${list.length} ${isTeamDisc() ? "teams" : "skaters"}`;
+    const countryIn = $("#skaterCountry"), nameIn = $("#skaterSearch");
+    const pool = skatersForDisc();
+    const ALL = "All countries";
+    const countries = [...new Set(pool.map((s) => s.country))].sort((a, b) => a.localeCompare(b));
+    if (state.skCountry !== ALL && !countries.includes(state.skCountry)) state.skCountry = countries[0] ?? null;
+    const inCountry = pool.filter((s) => state.skCountry === ALL || s.country === state.skCountry)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (!inCountry.some((s) => s.id === state.skaterId)) state.skaterId = inCountry[0]?.id ?? null;
+    const nameOf = (s) => (state.skCountry === ALL ? `${s.name} (${s.country})` : s.name);
 
-    $("#skaterGrid").innerHTML = shown.map(({ s, p }) => `
-      <div class="card clickable skater-card ${s.id === state.skaterId ? "selected" : ""}" data-id="${s.id}" tabindex="0">
-        <span class="flag">${esc(s.country)}</span>
-        <h3>${esc(s.name)}</h3>
-        <div class="muted small">${p.events} events · last seen ${SEASONS[p.lastSeason] ?? "—"}</div>
-        <div class="stat-row">
-          <div><b>${fmt(p.total)}</b><span>Best total</span></div>
-          <div><b>${fmt(p.sp)}</b><span>Best ${segShort("sp")}</span></div>
-          <div><b>${fmt(p.fs)}</b><span>Best ${segShort("fs")}</span></div>
-        </div>
-      </div>`).join("") || `<p class="muted">No matches.</p>`;
-    $$("#skaterGrid .skater-card").forEach((el) => {
-      const pick = () => { state.skaterId = el.dataset.id; RENDER.skaters(); $("#skaterDetail").scrollIntoView({ behavior: "smooth", block: "nearest" }); };
-      el.addEventListener("click", pick);
-      el.addEventListener("keydown", (e) => e.key === "Enter" && pick());
+    $("#skaterCountryList").innerHTML = [ALL, ...countries].map((c) => `<option value="${esc(c)}">`).join("");
+    $("#skaterNameList").innerHTML = inCountry.map((s) => `<option value="${esc(nameOf(s))}">`).join("");
+    countryIn.value = state.skCountry ?? "";
+    nameIn.value = skaterById[state.skaterId] ? nameOf(skaterById[state.skaterId]) : "";
+    $("#skaterCount").textContent = `${inCountry.length} ${isTeamDisc() ? "team" : "skater"}${inCountry.length === 1 ? "" : "s"} from ${state.skCountry === ALL ? "all countries" : state.skCountry}`;
+
+    // Search boxes: clear on focus so the full suggestion list shows; restore the current pick if nothing valid is chosen
+    state.skCtx = { countries, inCountry, nameOf };
+    const commit = () => {
+      const { countries, inCountry, nameOf } = state.skCtx;   // always use the latest lists, not the ones from the first render
+      const c = countryIn.value.trim().toUpperCase();
+      const pickC = c === ALL.toUpperCase() ? ALL : countries.find((x) => x.toUpperCase() === c);
+      if (pickC && pickC !== state.skCountry) { state.skCountry = pickC; state.skaterId = null; }
+      const q = nameIn.value.trim().toLowerCase();
+      const pickS = q && (inCountry.find((s) => nameOf(s).toLowerCase() === q) || inCountry.find((s) => s.name.toLowerCase() === q));
+      if (pickS) state.skaterId = pickS.id;
+      RENDER.skaters();
+    };
+    [countryIn, nameIn].forEach((el) => {
+      bindOnce(el, "focus", () => { el.dataset.prev = el.value; el.value = ""; });
+      bindOnce(el, "change", commit);
+      bindOnce(el, "blur", () => { if (!el.value.trim()) el.value = el.dataset.prev || ""; });
+      bindOnce(el, "keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); el.blur(); commit(); } });
     });
 
     const s = skaterById[state.skaterId];
     $("#skaterDetail").hidden = !s || s.discipline !== state.disc;
     if ($("#skaterDetail").hidden) return;
+    const p = profile(s.id);
+    $("#skaterStats").innerHTML = [
+      ["Best total", fmt(p.total), `${p.events} events · last seen ${SEASONS[p.lastSeason] ?? "—"}`],
+      [`Best ${segShort("sp")}`, fmt(p.sp), segName("sp")],
+      [`Best ${segShort("fs")}`, fmt(p.fs), segName("fs")],
+      ["Country", esc(s.country), isTeamDisc() ? "Team" : "Skater"],
+    ].map(([l, v, sub]) => `<div class="card kpi skater-stat"><div class="label">${esc(l)}</div><div class="value">${v}</div><div class="sub">${esc(sub)}</div></div>`).join("");
     const rs = resultsFor(s.id);
     $("#skaterDetailName").innerHTML = `${esc(s.name)} <span class="muted small">${esc(s.country)}</span>`;
     $("#skaterHistory").innerHTML = `<table><thead><tr><th>Event</th><th class="num">Place</th><th class="num">${segShort("sp")}</th><th class="num">${segShort("fs")}</th><th class="num">Total</th></tr></thead><tbody>
@@ -332,7 +391,7 @@ const RENDER = {
       data: {
         labels,
         datasets: ["total", "fs", "sp"].map((m, i) => ({
-          label: metricLabel(m), data: rs.map((r) => metricOf(r, m)), borderColor: seriesColor(i), backgroundColor: seriesColor(i), tension: 0.25, spanGaps: true,
+          label: titleCase(metricLabel(m)), data: rs.map((r) => metricOf(r, m)), borderColor: seriesColor(i), backgroundColor: seriesColor(i), tension: 0.25, spanGaps: true,
         })),
       },
       options: { scales: { x: { ticks: { maxRotation: 50, autoSkip: true, maxTicksLimit: 14 } } } },
@@ -455,6 +514,55 @@ const RENDER = {
     });
   },
 
+  datainfo() {
+    const LOG = window.AXEL_DATALOG || { events: [], parseIssues: [] };
+    $("#infoSub").textContent = `Where the numbers come from, and what's missing. Data built ${META.generated ?? "—"}.`;
+    const cancelled = LOG.events.filter((e) => /cancel/i.test(e.status));
+    const upcoming = LOG.events.filter((e) => /tbd|upcoming|scheduled/i.test(e.status));
+    const inData = new Set(DATA.competitions.map((c) => `${c.season}|${c.name}`));
+    const missing = LOG.events.filter((e) => !/cancel|tbd|upcoming|scheduled/i.test(e.status) &&
+      (e.notes || !inData.has(`${e.season}|${e.competition}`)))
+      .map((e) => inData.has(`${e.season}|${e.competition}`) ? e
+        : { ...e, notes: [e.notes, "Logged as complete, but not in the site data yet"].filter(Boolean).join(" · ") });
+    $("#infoKpis").innerHTML = [
+      ["Data built", META.generated ?? "—", "last run of build_site_data.py"],
+      ["Seasons covered", SEASONS.length, `${SEASONS[0] ?? ""} to ${SEASONS[SEASONS.length - 1] ?? ""}`],
+      ["Competitions", DATA.competitions.length, `${DATA.results.length.toLocaleString()} event entries, all disciplines`],
+      ["Cancelled events", cancelled.length, `${missing.length} more with partial data`],
+    ].map(([l, v, sub]) => `<div class="card kpi"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div><div class="sub">${esc(sub)}</div></div>`).join("");
+
+    $("#infoCoverage").innerHTML = `<table><thead><tr><th>Discipline</th><th class="num">Skaters / Teams</th><th class="num">Competitions</th><th class="num">Event entries</th><th>Seasons</th></tr></thead><tbody>
+      ${DISCS.map((d) => {
+        const sk = DATA.skaters.filter((s) => s.discipline === d);
+        const ids = new Set(sk.map((s) => s.id));
+        const rs = DATA.results.filter((r) => ids.has(r.skaterId));
+        const cs = DATA.competitions.filter((c) => compDiscs.get(c.id)?.has(d));
+        const si = cs.map((c) => c.seasonIdx);
+        return `<tr><td><b>${d}</b></td><td class="num">${sk.length.toLocaleString()}</td><td class="num">${cs.length}</td><td class="num">${rs.length.toLocaleString()}</td>
+          <td>${si.length ? `${SEASONS[Math.min(...si)]} to ${SEASONS[Math.max(...si)]}` : "—"}</td></tr>`;
+      }).join("")}</tbody></table>`;
+    $("#infoOrder").innerHTML = META.orderIsApproximate
+      ? `<p class="muted small" style="margin-top:12px">No event dates were provided, so events within a season are ordered by their usual place in the calendar. Add <code>data/processed/event_dates.csv</code> (season, competition, date) for exact order.</p>` : "";
+
+    const evTable = (rows, cols) => rows.length ? `<table><thead><tr>${cols.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>
+      ${rows.map((e) => `<tr>${cols.map(([k]) => `<td${k === "notes" ? ' class="wrap"' : ""}>${k === "status" ? `<span class="pill">${esc(e[k])}</span>` : esc(e[k] || "—")}</td>`).join("")}</tr>`).join("")}</tbody></table>`
+      : `<p class="muted">None.</p>`;
+    $("#infoCancelled").innerHTML = evTable([...cancelled, ...upcoming], [["season", "Season"], ["competition", "Competition"], ["status", "Status"]]);
+    $("#infoMissing").innerHTML = evTable(missing, [["season", "Season"], ["competition", "Competition"], ["notes", "What's missing"]]);
+
+    const notes = META.warnings || [];
+    $("#dataNotes").innerHTML = `<summary>Segments skipped while building (${notes.length})</summary>
+      <p class="small" style="margin:8px 0 0">These result files were downloaded but left out because they duplicate another file or don't match the event.</p>
+      <ul>${notes.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
+    const pi = LOG.parseIssues || [];
+    $("#parseNotes").innerHTML = `<summary>PDF parsing issues (${pi.length})</summary>
+      <p class="small" style="margin:8px 0 0">From <code>data/processed/parse_log.csv</code>. Missing event protocols only affect judge-level data; warnings are usually a single unreadable line.</p>
+      <ul>${pi.map((x) => `<li><b>${esc(x.season)} ${esc(x.competition)}${x.file ? ` · ${esc(x.file)}` : ""}</b> (${esc(x.status)}): ${esc(x.message || "—")}</li>`).join("")}</ul>`;
+    $("#fullLog").innerHTML = `<summary>Full download log (${LOG.events.length} events)</summary>
+      <div class="table-wrap scroll" style="margin-top:8px">${evTable([...LOG.events].reverse(),
+        [["season", "Season"], ["competition", "Competition"], ["status", "Status"], ["arena", "Arena"], ["location", "Location"], ["notes", "Notes"]])}</div>`;
+  },
+
   customize() {
     $("#colorControls").innerHTML = COLOR_VARS.map(([v, label]) => `
       <label class="swatch-field"><span>${label}</span>
@@ -547,7 +655,7 @@ function renderElements() {
 
   // Chart 2: jump content (singles & pairs) or level-4 rates (dance)
   if (disc !== "Dance") {
-    $("#elChart2Title").textContent = "Jump content";
+    $("#elChart2Title").textContent = "Jump Content";
     $("#elChart2Sub").textContent = "Average jumps per program. Combination jumps count each jump.";
     const jumps = EL.jumps.filter(([d, s, k]) => d === disc && s >= from && s <= to && inSeg(k));
     const groups = [["Quads", (j) => j[0] === "4"], ["Triple Axels", (j) => j === "3A"], ["Other triples", (j) => j[0] === "3" && j !== "3A"],
@@ -565,7 +673,7 @@ function renderElements() {
                  plugins: { tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmt(c.raw)}` } } } },
     });
   } else {
-    $("#elChart2Title").textContent = "Level 4 rate";
+    $("#elChart2Title").textContent = "Level 4 Rate";
     $("#elChart2Sub").textContent = "Share of leveled elements called at level 4.";
     const lc = ["Lift", "Twizzles", "Spin", "Steps"];
     drawChart("chartElJumps", {
@@ -645,7 +753,7 @@ function renderElements() {
     plugins: [ruleLine(seasons.indexOf(GOE5))],
   });
   const top = EL.topPerformers[`${disc}|${fam}`] || [];
-  $("#elTopTitle").textContent = `Best executors since ${EL.topPerformersSince}`;
+  $("#elTopTitle").textContent = `Best Executors Since ${EL.topPerformersSince}`;
   $("#elTop").innerHTML = top.length ? `<table><thead><tr><th>${isTeamDisc() ? "Team" : "Skater"}</th><th class="num">Attempts</th><th class="num">GOE % base</th><th class="num">Avg GOE</th></tr></thead><tbody>
     ${top.map(([sid, n, gp, g]) => `<tr><td>${skaterById[sid] ? skaterLabel(skaterById[sid]) : esc(sid)}</td><td class="num">${n}</td>
       <td class="num"><b>${pct(gp)}</b></td><td class="num">${fmt(g)}</td></tr>`).join("")}</tbody></table>

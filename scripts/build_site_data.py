@@ -7,6 +7,7 @@ Reads   data/processed/results.csv          (required, from skating_parser)
         data/processed/event_dates.csv      (optional: season,competition,date)
 Writes  js/data.js       skaters, competitions, per-event results
         js/elements.js   element-level aggregates for the Elements tab
+        js/datalog.js    download log + parser issues for the Data Info tab (via build_data_log.py)
 
 Run it after pull_protocols + skating_parser, then refresh the browser.
 Requires pandas  (pip install pandas)
@@ -370,6 +371,14 @@ def main():
     print(f"✓ {len(skaters):,} skaters/teams · {len(comps)} competitions · {len(results):,} event results")
     print(f"✓ {len(el):,} elements → {len(summary):,} summary rows")
     print("Wrote js/data.js and js/elements.js — refresh your browser.")
+
+    # Data Info tab: download log (data_download_log.xlsx) + parser issues
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import build_data_log
+        build_data_log.main()
+    except Exception as e:  # never fail the main build over the log
+        print(f"  ⚠ Couldn't build js/datalog.js: {e}")
 
 
 if __name__ == "__main__":

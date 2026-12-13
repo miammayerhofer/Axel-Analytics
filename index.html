@@ -31,16 +31,11 @@
         <button class="tab" role="tab" data-tab="trends">Trends</button>
         <button class="tab" role="tab" data-tab="elements">Elements</button>
         <button class="tab" role="tab" data-tab="predictions">Predictions</button>
+        <button class="tab" role="tab" data-tab="datainfo">Data Info</button>
         <button class="tab" role="tab" data-tab="customize">Customize</button>
       </nav>
 
       <div class="topbar-right">
-        <label class="disc-switch" title="Applies to every tab">
-          <span class="sr-only">Discipline</span>
-          <select id="discipline">
-            <option>Women</option><option>Men</option><option>Pairs</option><option>Dance</option>
-          </select>
-        </label>
         <div class="tab-arrows">
           <button class="btn ghost icon" id="prevTab" title="Previous tab (←)" aria-label="Previous tab">‹</button>
           <button class="btn ghost icon" id="nextTab" title="Next tab (→)" aria-label="Next tab">›</button>
@@ -57,21 +52,16 @@
           <h1>Dashboard</h1>
           <p class="muted" id="dashSub"></p>
         </div>
+        <div class="disc-toggle" data-disc-toggle></div>
       </div>
-      <details class="notice" id="dataNotes"></details>
 
       <div class="grid grid-4" id="kpis"></div>
 
-      <div class="grid grid-2" style="margin-top: var(--gap)">
-        <div class="card">
-          <h2>Top scores by season</h2>
-          <p class="muted small">Dashed line marks 2018–19, when GOE moved from ±3 to ±5 and scores jumped.</p>
-          <div class="chart-box"><canvas id="chartSeasonBest"></canvas></div>
-        </div>
-        <div class="card">
-          <h2 id="latestTitle">Latest event</h2>
-          <div class="table-wrap scroll" id="latestTable"></div>
-        </div>
+      <div class="card" style="margin-top: var(--gap)">
+        <h2>Top Scores by Season</h2>
+        <p class="muted small">Highest score of each season. Dashed lines mark scoring rule changes that move scores up or down (see notes below).</p>
+        <div class="chart-box tall"><canvas id="chartSeasonBest"></canvas></div>
+        <div class="rule-notes" id="ruleNotes"></div>
       </div>
     </section>
 
@@ -82,6 +72,7 @@
           <h1>Competitions</h1>
           <p class="muted">Pick an event to see its full results.</p>
         </div>
+        <div class="disc-toggle" data-disc-toggle></div>
         <div class="controls">
           <label class="field">Season <select id="compSeason"></select></label>
         </div>
@@ -103,25 +94,26 @@
       <div class="panel-head">
         <div>
           <h1>Skaters</h1>
-          <p class="muted">Personal bests and score history. Click a skater for details.</p>
+          <p class="muted">Personal bests and score history. Pick a country, then a skater.</p>
         </div>
+        <div class="disc-toggle" data-disc-toggle></div>
+      </div>
+      <div class="card">
         <div class="controls">
-          <label class="field">Search <input type="text" id="skaterSearch" placeholder="Name or country…"></label>
-          <label class="field">Sort by
-            <select id="skaterSort">
-              <option value="pb">Best total</option>
-              <option value="recent">Most recent</option>
-              <option value="events">Events skated</option>
-              <option value="name">Name</option>
-            </select>
+          <label class="field">Country
+            <input type="text" id="skaterCountry" list="skaterCountryList" placeholder="Type a country code…" autocomplete="off" style="width: 200px">
           </label>
-          <label class="chip"><input type="checkbox" id="skaterActive" checked> Active (last 2 seasons)</label>
+          <datalist id="skaterCountryList"></datalist>
+          <label class="field">Skater
+            <input type="text" id="skaterSearch" list="skaterNameList" placeholder="Type a name…" autocomplete="off" style="width: 320px">
+          </label>
+          <datalist id="skaterNameList"></datalist>
+          <p class="muted small" id="skaterCount" style="margin: 0 0 8px"></p>
         </div>
       </div>
-      <p class="muted small" id="skaterCount"></p>
-      <div class="grid grid-3" id="skaterGrid"></div>
       <div class="card" id="skaterDetail" style="margin-top: var(--gap)" hidden>
         <h2 id="skaterDetailName"></h2>
+        <div class="grid grid-4" id="skaterStats" style="margin-bottom: var(--gap)"></div>
         <div class="grid grid-2">
           <div class="chart-box tall"><canvas id="chartSkater"></canvas></div>
           <div class="table-wrap scroll" id="skaterHistory"></div>
@@ -136,6 +128,7 @@
           <h1>Trends</h1>
           <p class="muted">Compare skaters over time.</p>
         </div>
+        <div class="disc-toggle" data-disc-toggle></div>
         <div class="controls">
           <label class="field">View
             <select id="trendView">
@@ -178,6 +171,7 @@
           <h1>Elements</h1>
           <p class="muted">What skaters are doing on the ice, and how the judges are scoring it.</p>
         </div>
+        <div class="disc-toggle" data-disc-toggle></div>
         <div class="controls">
           <label class="field">Segment
             <select id="elSeg">
@@ -196,12 +190,12 @@
 
       <div class="grid grid-2" style="margin-top: var(--gap)">
         <div class="card">
-          <h2>Where the technical points come from</h2>
+          <h2>Where the Technical Points Come From</h2>
           <p class="muted small">Average element points per program, by element type.</p>
           <div class="chart-box tall"><canvas id="chartElMix"></canvas></div>
         </div>
         <div class="card">
-          <h2 id="elChart2Title">Jump content</h2>
+          <h2 id="elChart2Title">Jump Content</h2>
           <p class="muted small" id="elChart2Sub"></p>
           <div class="chart-box tall"><canvas id="chartElJumps"></canvas></div>
         </div>
@@ -210,7 +204,7 @@
       <div class="card" style="margin-top: var(--gap)">
         <div class="panel-head" style="margin-bottom: 10px">
           <div>
-            <h2>Element leaderboard</h2>
+            <h2>Element Leaderboard</h2>
             <p class="muted small">Click a column to sort. Click a row to explore that element.</p>
           </div>
           <div class="controls">
@@ -229,7 +223,7 @@
             <div class="chart-box tall"><canvas id="chartElDetail"></canvas></div>
           </div>
           <div>
-            <h3 id="elTopTitle">Best executors</h3>
+            <h3 id="elTopTitle">Best Executors</h3>
             <div class="table-wrap scroll" id="elTop"></div>
           </div>
         </div>
@@ -243,6 +237,7 @@
           <h1>Predictions</h1>
           <p class="muted">A simple trend projection from each skater's last 8 events. Replace <code>predict()</code> in <code>js/app.js</code> with your own model.</p>
         </div>
+        <div class="disc-toggle" data-disc-toggle></div>
         <div class="controls">
           <label class="field">Looking ahead
             <select id="predAhead">
@@ -262,18 +257,56 @@
       </div>
       <div class="grid grid-2">
         <div class="card">
-          <h2>Projected top 10</h2>
+          <h2>Projected Top 10</h2>
           <p class="muted small">Skaters with at least 3 events in the last two seasons.</p>
           <div class="table-wrap" id="predTable"></div>
         </div>
         <div class="card">
-          <h2>Projection detail</h2>
+          <h2>Projection Detail</h2>
           <div class="controls" style="margin-bottom: 12px">
             <label class="field">Skater <select id="predSkater"></select></label>
           </div>
           <div id="predSummary"></div>
           <div class="chart-box"><canvas id="chartPred"></canvas></div>
         </div>
+      </div>
+    </section>
+
+    <!-- ======================= DATA INFO ======================= -->
+    <section id="datainfo" class="panel" role="tabpanel" hidden>
+      <div class="panel-head">
+        <div>
+          <h1>Data Info</h1>
+          <p class="muted" id="infoSub"></p>
+        </div>
+      </div>
+
+      <div class="grid grid-4" id="infoKpis"></div>
+
+      <div class="card" style="margin-top: var(--gap)">
+        <h2>Data Coverage by Discipline</h2>
+        <div class="table-wrap" id="infoCoverage"></div>
+        <div id="infoOrder"></div>
+      </div>
+
+      <div class="grid grid-2" style="margin-top: var(--gap)">
+        <div class="card">
+          <h2>Cancelled and Upcoming Events</h2>
+          <p class="muted small">From <code>data_download_log.xlsx</code>. These events have no results in the data.</p>
+          <div class="table-wrap scroll" id="infoCancelled"></div>
+        </div>
+        <div class="card">
+          <h2>Events With Missing Data</h2>
+          <p class="muted small">Events that took place, but where some files or segments weren't available or aren't in the site data yet.</p>
+          <div class="table-wrap scroll" id="infoMissing"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: var(--gap)">
+        <h2>Data Notes</h2>
+        <details class="notice" id="dataNotes"></details>
+        <details class="notice" id="parseNotes"></details>
+        <details class="notice" id="fullLog"></details>
       </div>
     </section>
 
@@ -295,7 +328,7 @@
           <div id="colorControls"></div>
         </div>
         <div class="card">
-          <h2>Type &amp; shape</h2>
+          <h2>Type &amp; Shape</h2>
           <div id="styleControls"></div>
         </div>
         <div class="card">
@@ -314,7 +347,7 @@
         </div>
       </div>
       <div class="card" id="exportBox" style="margin-top: var(--gap)" hidden>
-        <h2>Your theme</h2>
+        <h2>Your Theme</h2>
         <p class="muted small">Copy this over the matching lines in <code>css/theme.css</code>.</p>
         <textarea id="exportText" rows="12" readonly></textarea>
         <div style="margin-top: 10px"><button class="btn" id="copyExport">Copy</button></div>
@@ -329,6 +362,7 @@
   <!-- Generated by scripts/build_site_data.py -->
   <script src="js/data.js"></script>
   <script src="js/elements.js"></script>
+  <script src="js/datalog.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
