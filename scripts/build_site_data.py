@@ -39,13 +39,18 @@ EVENT_ORDER = {
     "Cup of China": 4, "Gran Premio d'Italia": 5, "Rostelecom Cup": 5,
     "MK John Wilson Trophy": 5, "NHK Trophy": 6, "Grand Prix de France": 7,
     "Grand Prix Final": 8, "European Championships": 9,
-    "Four Continents": 10, "World Championships": 11,
+    "Four Continents": 10, "Olympic Games": 10.5, "World Championships": 11,
 }
+# Team-event segments (files ending in "Team", e.g. the Olympic team event) are kept
+# apart from the individual event while building, under "<competition><TEAM_TAG>".
+# Their scores count like any other result; on the site they belong to the same
+# competition and show as a separate "Team Event" section on the All Results tab.
+TEAM_TAG = " | Team Event"
 DISCIPLINE = {"Men": "Men", "Women": "Women", "Pairs": "Pairs", "Dance": "Dance"}
 SHORT_SEGMENTS = {"SP", "RD"}          # short program / rhythm (short) dance
 FREE_SEGMENTS = {"FS", "FD"}           # free skate / free dance
 GOE_PLUS5_FROM = "18-19 Season"        # first season of the -5..+5 GOE scale
-TOP_PERFORMER_MIN_ATTEMPTS = 4
+TOP_PERFORMER_MIN_ATTEMPTS = 1     # rank everyone who tried the element at least once
 
 
 def season_label(s: str) -> str:
@@ -162,6 +167,10 @@ def main():
     df["discipline"] = df["event"].str.split().str[0].map(DISCIPLINE)
     df["segment"] = df["event"].str.split().str[1].str.upper()
     df = df[df["discipline"].notna()]
+    if "team_event" in df:
+        team = df["team_event"].astype(str).str.strip().str.lower().isin(["true", "1", "yes"])
+        df.loc[team, "competition"] = df.loc[team, "competition"] + TEAM_TAG
+    parent = lambda comp: comp[:-len(TEAM_TAG)] if comp.endswith(TEAM_TAG) else comp
 
     # ---- 1. Drop segments that are exact copies of another season's segment
     seg_keys = ["season", "competition", "event"]
@@ -213,6 +222,8 @@ def main():
     #          short-program top 10 should skate the free.
     bad = []
     for (season, comp, disc), g in df.groupby(["season", "competition", "discipline"]):
+        if comp.endswith(TEAM_TAG):
+            continue  # team event: different skaters may do the short and the free
         segs = {e.split()[1].upper(): sg for e, sg in g.groupby("event")}
         short = next((segs[s] for s in SHORT_SEGMENTS if s in segs), None)
         free_key = next((s for s in FREE_SEGMENTS if s in segs), None)
@@ -243,7 +254,7 @@ def main():
     seasons = sorted(df["season"].unique())
     s_idx = {s: i for i, s in enumerate(seasons)}
     comps = []
-    for (season, comp), _g in df.groupby(["season", "competition"]):
+    for season, comp in sorted({(s, parent(c)) for s, c in zip(df["season"], df["competition"])}):
         order = EVENT_ORDER.get(comp, 6)
         dt = dates.get((season, comp))
         comps.append({
@@ -269,16 +280,26 @@ def main():
     results = []
     for (season, comp, disc), g in seg.groupby(["season", "competition", "discipline"]):
         entries = {}
+        is_team = comp.endswith(TEAM_TAG)
         for r in g.itertuples():
             sid = slug(disc, r.name, r.nation)
             skaters.setdefault(sid, {"id": sid, "name": r.name, "country": r.nation, "discipline": disc})
-            e = entries.setdefault(sid, {"competitionId": comp_id[(season_label(season), comp)], "skaterId": sid})
+            e = entries.setdefault(sid, {"competitionId": comp_id[(season_label(season), parent(comp))], "skaterId": sid})
+            if is_team:
+                e["team"] = True
             k = r.kind
             e[k] = round(r.tss, 2)
             e[f"{k}Rank"] = int(r.rank)
             e[f"{k}Tes"] = round(r.tes, 2)
             e[f"{k}Pcs"] = round(r.pcs, 2)
         rows = list(entries.values())
+        if is_team:
+            # Team event: placings are per segment (spRank / fsRank); no overall place or total
+            for e in rows:
+                e["rank"] = None
+                e["total"] = None
+            results.extend(rows)
+            continue
         for e in rows:
             e["total"] = round(e.get("sp", 0) + e.get("fs", 0), 2)
         rows.sort(key=lambda e: (-(("sp" in e) + ("fs" in e)), -e["total"]))
@@ -333,6 +354,12 @@ def main():
             jrows[key] = jrows.get(key, 0) + 1
     jump_rows = [[*k, v] for k, v in jrows.items()]
 
+    # Level counts per element type (spins, steps, twists, lifts ...) for the Elements tab's level charts.
+    # Level 0 = base level ("B").
+    pl = el[el["hasLvl"]]
+    levels = (pl.groupby(["discipline", "season", "kind", "cat", "lvl"]).size().reset_index(name="n"))
+    level_rows = [[r.discipline, s_idx[r.season], r.kind, r.cat, int(r.lvl), int(r.n)] for r in levels.itertuples()]
+
     # Top performers per element family, current GOE scale only
     recent = el[(el["season"] >= GOE_PLUS5_FROM) & el["goePct"].notna()].copy()
     recent["sid"] = [slug(d, n, c) for d, n, c in zip(recent["discipline"], recent["name"], recent["nation"])]
@@ -340,11 +367,8 @@ def main():
                   .agg(n=("goe", "size"), goePct=("goePct", "mean"), goe=("goe", "mean"),
                        score=("panel_score", "mean"))
                   .reset_index())
-    fam_n = recent.groupby(["discipline", "fam"]).size()
     top = {}
     for (d, fam), g in perf[perf["n"] >= TOP_PERFORMER_MIN_ATTEMPTS].groupby(["discipline", "fam"]):
-        if fam_n.get((d, fam), 0) < 40:
-            continue
         best = g.sort_values(["goePct", "n"], ascending=False).head(10)
         top[f"{d}|{fam}"] = [[r.sid, int(r.n), round(r.goePct, 4), round(r.goe, 2), round(r.score, 2)]
                             for r in best.itertuples()]
@@ -360,7 +384,8 @@ def main():
     data = {"meta": meta, "skaters": sorted(skaters.values(), key=lambda s: s["name"]),
             "competitions": comps, "results": results}
     elements = {"summaryCols": summary_cols, "summary": summary, "programs": program_rows,
-                "jumps": jump_rows, "topPerformers": top, "topPerformersSince": season_label(GOE_PLUS5_FROM)}
+                "jumps": jump_rows, "levels": level_rows, "topPerformers": top,
+                "topPerformersSince": season_label(GOE_PLUS5_FROM), "topPerformersMin": TOP_PERFORMER_MIN_ATTEMPTS}
 
     header = "// AUTO-GENERATED by scripts/build_site_data.py — edit the script, not this file.\n"
     (ROOT / "js" / "data.js").write_text(

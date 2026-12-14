@@ -12,6 +12,9 @@ folder tree like:
           Men FS.pdf
           ...
           Event Protocol.pdf      (optional)
+        Olympic Games/
+          Men SP.pdf              individual event
+          Men SP Team.pdf         team event segment (file name ends in "Team")
       26-27 Season/
         ...
 
@@ -24,7 +27,9 @@ and produces three tables (saved as CSV):
     parse_log.csv     one row per file (and per missing Event Protocol) with
                       status, counts and any warnings
 
-The tables link on: season, competition, event.
+The tables link on: season, competition, event, team_event.
+team_event is True for files whose name ends in "Team" (e.g. "Men SP Team.pdf",
+the Olympic team event); the event name itself stays "Men SP".
 
 Requirements:  pip install pymupdf pandas
 
@@ -54,6 +59,13 @@ ALIASES = {"ladies": "women", "ice dance": "dance", "short dance": "rd",
            "rhythm dance": "rd", "free dance": "fd"}
 
 PROTOCOL_STEM = "event protocol"
+TEAM_SUFFIX_RE = re.compile(r"[\s_\-]*\(?team(?:\s*event)?\)?\s*$", re.I)
+
+
+def split_team(stem):
+    """'Men SP Team' -> ('Men SP', True);  'Men SP' -> ('Men SP', False)."""
+    base = TEAM_SUFFIX_RE.sub("", stem)
+    return (base, True) if base != stem and base.strip() else (stem, False)
 
 
 def normalise_event(stem):
@@ -107,6 +119,14 @@ SKATER_RE = re.compile(
     rf"(?P<tss>{NUM})\s+(?P<tes>{NUM})\s+(?P<pcs>{NUM})\s+(?P<ded>{NUM})$")
 FLOAT_RE = re.compile(r"^-?\d+\.\d+[xX]?$")
 ELEMENT_START_RE = re.compile(r"^\d{1,2}\s+\S+\s")
+# Info markers that some PDFs place *after* the base value (e.g. the ice dance
+# fall marker in '5 RoLi4 5.30 F -0.92 ...'). Only these tokens are accepted there.
+INFO_AFTER_BASE_RE = re.compile(r"^[F<>!eq*]+$")
+# Element slot with no element performed / credited: '7 0.00 0.00 - - - 0.00'
+EMPTY_ELEMENT_RE = re.compile(r"^(\d{1,2})\s+(0\.00)\s+(0\.00)((?:\s+-)+)\s+(0\.00)$")
+EMPTY_ELEMENT_CODE = "-"
+# Page footer printed on each page of newer protocols: 'printed: 28.03.2025 16:49 Page 9 / 14'
+FOOTER_RE = re.compile(r"^printed\b", re.I)
 
 
 def to_num(tok):
@@ -119,6 +139,12 @@ def to_num(tok):
 
 def parse_element(line):
     """'4 3Lz!+3Tq ! 11.11 x -0.93 -2 -1 ... 10.18' -> dict (or None)."""
+    m = EMPTY_ELEMENT_RE.match(line)
+    if m:  # element slot with no element code; every judge shows '-'
+        return {"row_type": "Element", "item_no": int(m[1]), "item": EMPTY_ELEMENT_CODE,
+                "info": None, "base_value": 0.0, "bonus_x": False, "goe": 0.0,
+                "factor": None, "judges": [None] * len(m[4].split()),
+                "panel_score": 0.0}
     tok = line.split()
     no, element, rest = tok[0], tok[1], tok[2:]
     i = next((k for k, t in enumerate(rest) if FLOAT_RE.match(t)), None)
@@ -131,6 +157,9 @@ def parse_element(line):
     rest = rest[i + 1:]
     if rest and rest[0] in ("x", "X"):
         bonus, rest = True, rest[1:]
+    while rest and INFO_AFTER_BASE_RE.match(rest[0]):  # e.g. dance fall 'F' after base
+        info = f"{info} {rest[0]}" if info else rest[0]
+        rest = rest[1:]
     if len(rest) < 2 or not FLOAT_RE.match(rest[0]) or not FLOAT_RE.match(rest[-1]):
         return None
     return {"row_type": "Element", "item_no": int(no), "item": element, "info": info,
@@ -159,9 +188,15 @@ def parse_results_pdf(path):
     (repeated page headers simply don't match any pattern).
     """
     skaters, cur, state = [], None, None
+    prev_page, page_break = None, False
     for page, line in pdf_lines(path):
+        # A skater section that runs onto the next page picks up that page's
+        # header lines; ignore unparseable lines until the next real row.
+        if page != prev_page:
+            page_break, prev_page = cur is not None, page
         m = SKATER_RE.match(line)
         if m:
+            page_break = False
             cur = {k: m[k] for k in ("rank", "name", "nation", "start_no")}
             cur.update(tss=float(m["tss"]), tes=float(m["tes"]), pcs=float(m["pcs"]),
                        deductions=-abs(float(m["ded"])), deduction_detail=None,
@@ -170,6 +205,8 @@ def parse_results_pdf(path):
             state = "elements"
             continue
         if cur is None:
+            continue
+        if FOOTER_RE.match(line):
             continue
         if line.startswith("Program Components"):
             state = "components"
@@ -181,10 +218,18 @@ def parse_results_pdf(path):
             state = "done"
         elif state == "elements" and ELEMENT_START_RE.match(line):
             row = parse_element(line)
-            (cur["rows"].append(row) if row else cur["bad"].append(line))
+            if row:
+                cur["rows"].append(row)
+                page_break = False
+            else:
+                cur["bad"].append(line)
         elif state == "components" and re.match(r"^[A-Za-z]", line):
             row = parse_component(line)
-            (cur["rows"].append(row) if row else cur["bad"].append(line))
+            if row:
+                cur["rows"].append(row)
+                page_break = False
+            elif not page_break:
+                cur["bad"].append(line)
 
     rows, warnings = [], []
     for s in skaters:
@@ -224,6 +269,20 @@ ROLE_RE = re.compile(
     r"Data/Replay Operator|Judges?)\b\s*(.*)$")
 PERSON_RE = re.compile(r"^(?:(Mr\.|Ms\.|Mrs\.|Miss|Dr\.)\s+)?(.+?)\s+([A-Z]{3})$")
 SECTION_HEADINGS = {"Officials", "Judges", "Data/Replay Operator"}
+# Synchronized skating panels appear in some protocols (e.g. Finlandia Trophy,
+# 2015-16 GP Final); they are not one of EVENTS, so they are skipped quietly.
+SYNCHRO_RE = re.compile(r"\bSYNCHRO|\bSYS\b", re.I)
+
+
+def is_panel_title(line):
+    """Strict title test used for (almost) all protocols."""
+    return "PANEL OF JUDGES" in line
+
+
+def is_panel_title_loose(line):
+    """Fallback title test, used only when a protocol has no strict match:
+    case/spacing variants such as 'Panel of Judges' or 'P A N E L  O F  J U D G E S'."""
+    return len(line) <= 80 and "PANELOFJUDGES" in re.sub(r"\s+", "", line.upper())
 
 
 def discipline_and_segments(header):
@@ -251,9 +310,9 @@ def discipline_and_segments(header):
     return disc, ["SP", "FS"]
 
 
-def parse_panel_page(lines):
+def parse_panel_page(lines, is_title=is_panel_title):
     """Lines of one 'PANEL OF JUDGES' page -> (header, [official dicts])."""
-    i = next(k for k, l in enumerate(lines) if "PANEL OF JUDGES" in l)
+    i = next(k for k, l in enumerate(lines) if is_title(l))
     header = next((l for l in lines[i + 1:] if l.strip()), "")
     people, role, judge_seq = [], None, 0
     for line in lines[i + 2:]:
@@ -291,11 +350,16 @@ def parse_protocol_pdf(path):
     for page, line in pdf_lines(path):
         by_page.setdefault(page, []).append(line)
     rows, warnings, seen = [], [], {}
+    is_title = is_panel_title
+    if not any(is_title(l) for lines in by_page.values() for l in lines):
+        is_title = is_panel_title_loose
     for page, lines in by_page.items():
-        if not any("PANEL OF JUDGES" in l for l in lines):
+        if not any(is_title(l) for l in lines):
             continue
-        header, people = parse_panel_page(lines)
+        header, people = parse_panel_page(lines, is_title)
         disc, segs = discipline_and_segments(header)
+        if not disc and SYNCHRO_RE.search(header):
+            continue  # synchronized skating panel: not a parsed event
         if not disc:
             warnings.append(f"page {page}: unknown discipline header '{header}'")
             continue
@@ -345,17 +409,18 @@ def run(root, out_dir=None, verbose=True):
                 if pdf.stem.lower().replace("_", " ") == PROTOCOL_STEM:
                     protocol = pdf
                     continue
-                event = normalise_event(pdf.stem)
-                entry = {**base, "event": event, "file_type": "Results", "file": pdf.name}
+                stem, team = split_team(pdf.stem)
+                event = normalise_event(stem)
+                entry = {**base, "event": event, "team_event": team, "file_type": "Results", "file": pdf.name}
                 if event is None:
                     log.append({**entry, "status": "Skipped",
                                 "message": "file name not recognised as an event"})
                     continue
-                events_found.append(event)
+                events_found.append((event, team))
                 try:
                     rows, warns, n_sk = parse_results_pdf(pdf)
                     for r in rows:
-                        results.append({**base, "event": event, **r, "source_file": pdf.name})
+                        results.append({**base, "event": event, "team_event": team, **r, "source_file": pdf.name})
                     status = "Failed" if not rows else ("Warning" if warns else "Success")
                     msg = "no skater sections found" if not rows else summarise(warns)
                     log.append({**entry, "status": status, "skaters": n_sk,
@@ -370,17 +435,22 @@ def run(root, out_dir=None, verbose=True):
                      "file": protocol.name if protocol else None}
             if protocol is None:
                 log.append({**entry, "status": "Missing", "message": "No Event Protocol"})
-                for ev in events_found:
-                    panels.append({**base, "event": ev, "panel_status": "No Event Protocol"})
+                for ev, team in events_found:
+                    panels.append({**base, "event": ev, "team_event": team, "panel_status": "No Event Protocol"})
                 continue
             try:
                 rows, warns = parse_protocol_pdf(protocol)
                 got = sorted({r["event"] for r in rows})
                 for r in rows:
-                    panels.append({**base, **r, "panel_status": "OK", "source_file": protocol.name})
-                missing = [ev for ev in events_found if ev not in got]
+                    panels.append({**base, **r, "team_event": False, "panel_status": "OK", "source_file": protocol.name})
+                # Team-event panels aren't told apart in Event Protocols, so they're listed as not parsed
+                for ev, team in events_found:
+                    if team:
+                        panels.append({**base, "event": ev, "team_event": True,
+                                       "panel_status": "Team event (panel not parsed)"})
+                missing = [ev for ev, team in events_found if not team and ev not in got]
                 for ev in missing:
-                    panels.append({**base, "event": ev, "panel_status": "Not found in Event Protocol"})
+                    panels.append({**base, "event": ev, "team_event": False, "panel_status": "Not found in Event Protocol"})
                 if missing:
                     warns.append("no panel found for: " + ", ".join(missing))
                 status = "Failed" if not rows else ("Warning" if warns else "Success")
@@ -389,8 +459,8 @@ def run(root, out_dir=None, verbose=True):
                             "panels_found": ", ".join(got)})
             except Exception as e:
                 log.append({**entry, "status": "Failed", "message": f"{type(e).__name__}: {e}"})
-                for ev in events_found:
-                    panels.append({**base, "event": ev, "panel_status": "Event Protocol failed to parse"})
+                for ev, team in events_found:
+                    panels.append({**base, "event": ev, "team_event": team, "panel_status": "Event Protocol failed to parse"})
             if verbose:
                 print(f"{season} | {comp} | {protocol.name}: {log[-1]['status']}")
 

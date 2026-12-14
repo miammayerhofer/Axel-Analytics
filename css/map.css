@@ -1,0 +1,48 @@
+/* ==============================================================
+   AXEL ANALYTICS — MAP TAB
+   Uses the colors in theme.css; map fills live in js/map.js.
+   ============================================================== */
+
+.map-views .seg { flex-wrap: wrap; }
+.map-card { position: relative; }
+.map-toolbar { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+#map [data-ctl][hidden] { display: none; }
+.map-zoom { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.map-zoom .btn { padding: 5px 12px; font-size: .85rem; }
+
+#mapBox {
+  position: relative; width: 100%; min-height: 240px;
+  background: var(--color-surface-alt); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  overflow: hidden; touch-action: none;
+}
+#mapBox svg { display: block; width: 100%; height: auto; cursor: grab; }
+#mapBox svg:active { cursor: grabbing; }
+#mapBox .countries path { stroke: #fff; stroke-width: .6; vector-effect: non-scaling-stroke; transition: fill .35s; }
+#mapBox .countries path.hot:hover { stroke: var(--color-text); stroke-width: 1.2; }
+#mapBox .dot { stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; cursor: pointer; fill-opacity: .92; }
+#mapBox .dot:hover, #mapBox .dot:focus, #mapBox .dot.selected { stroke: var(--color-text); outline: none; }
+#mapBox .legs path { fill: none; stroke: var(--color-primary); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+
+.map-tip {
+  position: absolute; z-index: 5; max-width: 320px; pointer-events: none;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lift); padding: 8px 12px; font-size: .82rem; line-height: 1.4;
+}
+.map-tip ul { margin: 4px 0 0; padding-left: 16px; }
+.map-tip b { color: var(--color-primary); }
+
+.map-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 10px; font-size: .8rem; color: var(--color-muted); }
+.lg-item { display: inline-flex; align-items: center; gap: 6px; }
+.lg-item svg { color: var(--color-muted); vertical-align: middle; }
+.lg-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, .08); vertical-align: -1px; }
+.lg-sw.round { border-radius: 50%; }
+.lg-ramp { display: inline-flex; align-items: center; gap: 6px; }
+.lg-bar { display: inline-block; width: 140px; height: 10px; border-radius: 999px; }
+
+.map-season { display: flex; align-items: center; gap: 10px; }
+.map-season input[type="range"] { width: 220px; accent-color: var(--color-primary); }
+.map-season .season-label { font-family: var(--font-display); font-weight: 700; color: var(--color-primary); min-width: 7.5em; }
+label.check { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; font-weight: 600; color: var(--color-muted); }
+label.check input { accent-color: var(--color-primary); }
+.small-btn { padding: 3px 10px; font-size: .8rem; margin-left: 8px; vertical-align: middle; }
+#mapTableTitle { display: flex; align-items: center; }

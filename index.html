@@ -10,7 +10,8 @@
   <!-- <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet"> -->
 
   <link rel="stylesheet" href="css/theme.css?v=2026-12-13">
-  <link rel="stylesheet" href="css/styles.css?v=2026-12-13">
+  <link rel="stylesheet" href="css/styles.css?v=2026-12-13-toc">
+  <link rel="stylesheet" href="css/map.css?v=2026-12-13">
 </head>
 <body>
 
@@ -25,14 +26,15 @@
       <!-- To add a tab: add a button here AND a matching <section id="..."> below,
            then add a render function to RENDER in js/app.js -->
       <nav class="tabs" role="tablist" aria-label="Sections">
-        <button class="tab" role="tab" data-tab="dashboard">Dashboard</button>
-        <button class="tab" role="tab" data-tab="competitions">Competitions</button>
+        <button class="tab" role="tab" data-tab="contents">Contents</button>
+        <button class="tab" role="tab" data-tab="dashboard">Top Scores</button>
+        <button class="tab" role="tab" data-tab="competitions">All Results</button>
         <button class="tab" role="tab" data-tab="skaters">Skaters</button>
         <button class="tab" role="tab" data-tab="trends">Trends</button>
         <button class="tab" role="tab" data-tab="elements">Elements</button>
         <button class="tab" role="tab" data-tab="predictions">Predictions</button>
+        <button class="tab" role="tab" data-tab="map">Map</button>
         <button class="tab" role="tab" data-tab="datainfo">Data Info</button>
-        <button class="tab" role="tab" data-tab="customize">Customize</button>
       </nav>
 
       <div class="topbar-right">
@@ -45,6 +47,83 @@
   </header>
 
   <main>
+    <!-- ======================= CONTENTS ======================= -->
+    <section id="contents" class="panel" role="tabpanel" hidden>
+      <div class="panel-head">
+        <div>
+          <h1>Contents</h1>
+          <p class="muted">What's on each tab. Click a title to open it. The Men / Women / Pairs / Dance buttons on each tab switch the whole site to that discipline.</p>
+        </div>
+      </div>
+      <div class="grid grid-2 toc">
+        <a class="card toc-card" href="#dashboard">
+          <h2>Top Scores</h2>
+          <ul>
+            <li><b>Record tiles:</b> highest total, short/rhythm and free scores ever, plus the best total this season, with who set them.</li>
+            <li><b>Top Scores by Season:</b> best total, short and free score each season. Dashed lines mark scoring rule changes, explained in the notes below the chart.</li>
+          </ul>
+        </a>
+        <a class="card toc-card" href="#competitions">
+          <h2>All Results</h2>
+          <ul>
+            <li><b>Events:</b> every competition in the chosen season.</li>
+            <li><b>Results:</b> full standings for the selected event, with segment scores and placings.</li>
+            <li><b>Team Event:</b> Olympic team event results, shown under the event they belong to.</li>
+          </ul>
+        </a>
+        <a class="card toc-card" href="#skaters">
+          <h2>Skaters</h2>
+          <ul>
+            <li><b>Find a skater:</b> filter by country, then pick a skater or team.</li>
+            <li><b>Personal bests:</b> best total, short and free scores and where they were set.</li>
+            <li><b>Score history:</b> a chart and table of every event they skated.</li>
+          </ul>
+        </a>
+        <a class="card toc-card" href="#trends">
+          <h2>Trends</h2>
+          <ul>
+            <li><b>Compare skaters:</b> add several skaters and chart their season bests or every event, by total, short or free score.</li>
+            <li><b>Momentum:</b> skaters active this season, ranked by average points gained or lost per event over their last 8 events.</li>
+          </ul>
+        </a>
+        <a class="card toc-card" href="#elements">
+          <h2>Elements</h2>
+          <ul>
+            <li><b>Filters:</b> segment and season range.</li>
+            <li><b>Summary tiles:</b> elements counted, average GOE as a share of base value, positive GOE rate and fall rate.</li>
+            <li><b>Where the Technical Points Come From:</b> average points per program by element type, each season.</li>
+            <li><b>Second chart:</b> pick a view with "Show". Men and Women: jump content, spin levels and step levels. Pairs: throws by type, twists by level, twists by rotation and level 4 rates. Dance: level 4 rates.</li>
+            <li><b>Element Leaderboard:</b> every element with attempts, base value, GOE, falls, under-rotations and level 4 rate. Sort, filter and search.</li>
+            <li><b>Element detail:</b> attempts per season for the chosen element and its best executors on the ±5 GOE scale.</li>
+          </ul>
+        </a>
+        <a class="card toc-card" href="#predictions">
+          <h2>Predictions</h2>
+          <ul>
+            <li><b>Projected Top 10:</b> expected scores for the next 1 to 3 events, from a trend line through each skater's last 8 events.</li>
+            <li><b>Projection Detail:</b> one skater's recent scores, projection and likely range.</li>
+          </ul>
+        </a>
+        <a class="card toc-card" href="#map">
+          <h2>Map</h2>
+          <ul>
+            <li><b>Event Venues:</b> every host city, with the events held there.</li>
+            <li><b>Home Advantage:</b> how skaters score at home compared with their own away events.</li>
+            <li><b>Medals by Country:</b> podiums per country, for all seasons or one at a time (press Play to animate).</li>
+            <li><b>Scores by Venue:</b> cities where top skaters score above or below their season level.</li>
+          </ul>
+        </a>
+        <a class="card toc-card" href="#datainfo">
+          <h2>Data Info</h2>
+          <ul>
+            <li><b>Coverage:</b> seasons, competitions, skaters and entries per discipline.</li>
+            <li><b>Cancelled and Upcoming Events</b> and <b>Events With Missing Data</b>.</li>
+            <li><b>Data Notes:</b> how the data was cleaned and any parsing issues.</li>
+          </ul>
+        </a>
+      </div>
+    </section>
+
     <!-- ======================= DASHBOARD ======================= -->
     <section id="dashboard" class="panel" role="tabpanel" hidden>
       <div class="panel-head">
@@ -69,7 +148,7 @@
     <section id="competitions" class="panel" role="tabpanel" hidden>
       <div class="panel-head">
         <div>
-          <h1>Competitions</h1>
+          <h1>Results</h1>
           <p class="muted">Pick an event to see its full results.</p>
         </div>
         <div class="disc-toggle" data-disc-toggle></div>
@@ -87,6 +166,8 @@
           <div class="table-wrap scroll" id="compResults"></div>
         </div>
       </div>
+      <!-- Team event (files ending in "Team", e.g. the Olympic team event): filled by js/app.js -->
+      <div class="card team-event" id="compTeam" hidden></div>
     </section>
 
     <!-- ======================= SKATERS ======================= -->
@@ -195,7 +276,12 @@
           <div class="chart-box tall"><canvas id="chartElMix"></canvas></div>
         </div>
         <div class="card">
-          <h2 id="elChart2Title">Jump Content</h2>
+          <div class="panel-head" style="margin-bottom: 0">
+            <h2 id="elChart2Title">Jump Content</h2>
+            <label class="field" id="elChart2ViewWrap">Show
+              <select id="elChart2View"></select>
+            </label>
+          </div>
           <p class="muted small" id="elChart2Sub"></p>
           <div class="chart-box tall"><canvas id="chartElJumps"></canvas></div>
         </div>
@@ -270,6 +356,83 @@
           <div class="chart-box"><canvas id="chartPred"></canvas></div>
         </div>
       </div>
+    </section>
+
+    <!-- ======================= MAP (js/map.js) ======================= -->
+    <section id="map" class="panel" role="tabpanel" hidden>
+      <div class="panel-head">
+        <div>
+          <h1>Map</h1>
+          <p class="muted" id="mapSub"></p>
+        </div>
+        <div class="disc-toggle" data-disc-toggle></div>
+      </div>
+
+      <div class="card map-card">
+        <div class="map-toolbar">
+          <div class="disc-toggle map-views">
+            <span class="disc-label" id="mapViewsLabel">View</span>
+            <div class="seg" role="group" aria-labelledby="mapViewsLabel" id="mapViews">
+              <button type="button" data-view="venues">Event Venues</button>
+              <button type="button" data-view="home">Home Advantage</button>
+              <button type="button" data-view="medals">Medals by Country</button>
+              <button type="button" data-view="scores">Scores by Venue</button>
+            </div>
+          </div>
+          <div class="controls">
+            <label class="field" data-ctl="range">From <select id="mapFrom"></select></label>
+            <label class="field" data-ctl="range">To <select id="mapTo"></select></label>
+            <label class="field" data-ctl="scoreKind">Events
+              <select id="mapScoreKind">
+                <option value="all">All events</option>
+                <option value="gp">Grand Prix and Final</option>
+                <option value="champs">Championships</option>
+              </select>
+            </label>
+            <label class="field" data-ctl="medals">Count
+              <select id="mapMedalKind">
+                <option value="all">All podiums</option>
+                <option value="gold">Wins only</option>
+                <option value="champs">Championship podiums</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="map-toolbar" data-ctl="medals">
+          <div class="map-season">
+            <button class="btn" id="mapPlay" type="button">▶ Play</button>
+            <input type="range" id="mapSeason" min="0" max="0" step="1" aria-label="Season">
+            <span class="season-label" id="mapSeasonLabel"></span>
+            <label class="check"><input type="checkbox" id="mapAllSeasons" checked> All seasons</label>
+          </div>
+        </div>
+
+        <h2 id="mapTitle"></h2>
+        <p class="muted small" id="mapNote"></p>
+        <div class="map-toolbar" style="margin-bottom: 8px">
+          <div class="map-zoom" id="mapRegions">
+            <button class="btn ghost" type="button" data-region="world">World</button>
+            <button class="btn ghost" type="button" data-region="europe">Europe</button>
+            <button class="btn ghost" type="button" data-region="namerica">North America</button>
+            <button class="btn ghost" type="button" data-region="asia">East Asia</button>
+          </div>
+          <div class="map-zoom">
+            <span class="muted small">Drag to pan · Ctrl/⌘ + scroll to zoom</span>
+            <button class="btn ghost" type="button" id="mapZoomIn" aria-label="Zoom in">+</button>
+            <button class="btn ghost" type="button" id="mapZoomOut" aria-label="Zoom out">−</button>
+          </div>
+        </div>
+        <div id="mapBox"><div class="map-tip" id="mapTip" hidden></div></div>
+        <div class="map-legend" id="mapLegend"></div>
+      </div>
+
+      <div class="grid grid-4" id="mapKpis" style="margin-top: var(--gap)"></div>
+
+      <div class="card" style="margin-top: var(--gap)">
+        <h2 id="mapTableTitle"></h2>
+        <div class="table-wrap scroll" id="mapTable"></div>
+      </div>
+      <div class="notice small" id="mapMissing" style="margin-top: var(--gap)" hidden></div>
     </section>
 
     <!-- ======================= DATA INFO ======================= -->
@@ -361,16 +524,26 @@
   <script src="js/vendor/chart.umd.min.js"></script>
   <!-- Generated by scripts/build_site_data.py -->
   <script src="js/data.js?v=2026-12-13"></script>
-  <script src="js/elements.js?v=2026-12-13"></script>
+  <script src="js/elements.js?v=2026-12-13-toc"></script>
   <script src="js/datalog.js?v=2026-12-13"></script>
-  <script src="js/app.js?v=2026-12-13"></script>
+  <script src="js/app.js?v=2026-12-13-toc"></script>
+  <!-- Map tab: d3 + world outlines bundled locally; js/mapdata.js is generated by scripts/build_map_data.py -->
+  <script src="js/vendor/d3.min.js"></script>
+  <script src="js/vendor/world-countries.js"></script>
+  <script src="js/mapdata.js?v=2026-12-13"></script>
+  <script src="js/map.js?v=2026-12-13-toc"></script>
   <!-- Safety net: if app.js is missing, failed, or is an old cached copy, say so instead of showing a blank page -->
   <script>
-    if (window.AXEL_APP_VERSION !== "2026-12-13") {
+    if (window.AXEL_APP_VERSION !== "2026-12-13-toc") {
       document.querySelector("main").insertAdjacentHTML("afterbegin",
         '<div class="notice"><b>The page couldn&#39;t start.</b> <code>js/app.js</code> is missing, failed to load, or is older than <code>index.html</code>. ' +
         'Replace <code>js/app.js</code> with the latest file (check it wasn&#39;t saved as <code>app (1).js</code> or into another folder), then hard-refresh with Ctrl/Cmd + Shift + R. ' +
         'The browser console (F12) shows the exact error.</div>');
+    }
+    if (window.AXEL_MAP_VERSION !== "2026-12-13-toc") {
+      document.querySelector("#map").insertAdjacentHTML("afterbegin",
+        '<div class="notice"><b>The map couldn&#39;t start.</b> <code>js/map.js</code> is missing, failed to load, or is older than <code>index.html</code>. ' +
+        'Put <code>js/map.js</code>, <code>js/mapdata.js</code> and the files in <code>js/vendor/</code> next to <code>index.html</code>, then hard-refresh with Ctrl/Cmd + Shift + R.</div>');
     }
   </script>
 </body>
